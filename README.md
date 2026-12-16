@@ -62,15 +62,15 @@ El motor resuelve un problema lineal disperso (**SciPy HiGHS**) de **Type-1 Wass
 ```
 
 - **Colas pesadas reales en `data/sample_returns.csv` (`501×12`):** curtosis en exceso mediana de `8.49` (máx. `22.73` en `SPY`) y ratios CVaR(95%)/Vol de `2.063x` (`FLCH`) a `4.184x` (`BIL`). La varianza de Markowitz subestima sistemáticamente el riesgo de cola.
-- **Robustez ante error de estimación sin complejidad innecesaria:** el radio de Wasserstein penaliza la concentración ($\ell_\infty$) tanto en retorno esperado como en CVaR, resolviéndose de forma exacta y determinista en **`~6.4 ms` p50** (`12×501`) y **`~47 ms` p95** (`100×1000`) solo con `numpy` y `scipy`.
-- **Evidencia empírica (Student-t con $\nu = 4$, 500 ensayos):** reduce las violaciones *out-of-sample* del techo CVaR95 desde `78.6%` (Markowitz) y `57.2%` (CVaR estándar) a **`48.8%`**, bajando el CVaR realizado en `-332 bps` vs CVaR estándar (`p < 0.0001`). Ver detalle completo en [`research/results/benchmark_report.md`](research/results/benchmark_report.md).
+- **Robustez ante error de estimación sin complejidad innecesaria:** el radio de Wasserstein penaliza la concentración ($\ell_\infty$) tanto en retorno esperado como en CVaR, resolviéndose de forma exacta y determinista en **`~5.5–6.6 ms` p50** (`12×501`) y **`~35–38 ms` p95** (`100×1000`) solo con `numpy` y `scipy`.
+- **Evidencia empírica (Student-t con $\nu = 4$, 500 ensayos):** sobre los 500 ensayos totales, ambos modelos entregan ~38% de portafolios factibles dentro del techo CVaR95 (`38.2%` DRO vs `38.4%` CVaR estándar), pero DRO convierte violaciones silenciosas de cola (`36.4%` vs `51.4%`) en rechazos explícitos *fail-closed* `422` (`25.4%` vs `10.2%`) — reduciendo las violaciones condicionales a `48.8%` (vs `57.2%` CVaR y `78.6%` Markowitz) y bajando el CVaR realizado en `-332 bps` sobre pares factibles (`p < 0.0001`). Ver detalle completo en [`research/results/benchmark_report.md`](research/results/benchmark_report.md).
 
 ## Decisiones, Trade-offs y Limitaciones Conocidas
 
 - **Motor de riesgo, no generador de *alpha*:** sobre la ventana alcista corta de `sample_returns.csv` (`2023–2025`), `1/N` logra mayor Sharpe OOS (`1.034` vs `0.832`, consistente con DeMiguel et al., 2009), pero `1/N` no puede hacer cumplir un presupuesto `risk_level`.
 - **Cota *in-sample* y tasa de rechazo conservadora:** `risk_level` acota el CVaR *worst-case* sobre la muestra histórica (escalado por $\sqrt{252}$ bajo supuesto i.i.d.) y $\epsilon$ es una calibración empírica; bajo colas $t_4$ extremas, DRO rechaza *fail-closed* (`422`) un `25.4%` de los escenarios.
 - **Retornos de precio vs *total return*:** en `sample_returns.csv`, `BIL` rinde `-0.01%` anual porque el archivo excluye dividendos/cupones; en producción el pipeline exige series *total return*.
-- **Alcance deliberado:** el servicio expone el endpoint abierto para pruebas directas (sin auth ni Redis delante del LP de `~6.4 ms`); la arquitectura con gateway, acceso interno separado, cola y persistencia privada se detalla en [`docs/architecture.md`](docs/architecture.md).
+- **Alcance deliberado:** el servicio expone el endpoint abierto para pruebas directas (sin auth ni Redis delante del LP de `~5.5–6.6 ms`); la arquitectura con gateway, acceso interno separado, cola y persistencia privada se detalla en [`docs/architecture.md`](docs/architecture.md).
 
 ## Verificación y Documentación
 

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Portfolio Optimizer · DRO-CVaR (95%)</title>
+    <title>Portfolio Optimizer</title>
     <meta
       name="description"
-      content="Hoja interactiva de optimización de portafolios bajo Wasserstein DRO-CVaR (95%) con verificación fail-closed."
+      content="Optimizador interactivo de portafolios con límite de riesgo anual, tope por activo y protección ante escenarios extremos."
     />
     <link
       rel="icon"
@@ -44,8 +44,6 @@
             <nav class="breadcrumb" aria-label="Contexto del optimizador">
               <span class="crumb-brand">Portfolio Optimizer</span>
               <span class="crumb-sep" aria-hidden="true">›</span>
-              <span class="crumb-muted">DRO-CVaR (95%)</span>
-              <span class="crumb-sep" aria-hidden="true">›</span>
               <button
                 type="button"
                 class="crumb-file"
@@ -77,9 +75,9 @@
               class="restore-chip"
               id="restoreSampleBtn"
               hidden
-              title="Volver al dataset oficial sample_returns.csv"
+              title="Volver al archivo de ejemplo sample_returns.csv"
             >
-              Restaurar oficial
+              Restaurar ejemplo
             </button>
           </div>
 
@@ -90,7 +88,7 @@
                 <path d="M8 6.2V9.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
                 <circle cx="8" cy="11.2" r="0.7" fill="currentColor" />
               </svg>
-              <span id="httpErrorPillText">HTTP 422 · risk_level_infeasible</span>
+              <span id="httpErrorPillText">HTTP 422 · Infactible</span>
             </span>
 
             <button type="button" class="util-btn" id="copyCurlBtn">
@@ -98,11 +96,17 @@
                 <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5" stroke="currentColor" stroke-width="1.3" />
                 <path d="M10.5 5.5V3.8C10.5 3.1 9.9 2.5 9.2 2.5H3.8C3.1 2.5 2.5 3.1 2.5 3.8V9.2C2.5 9.9 3.1 10.5 3.8 10.5H5.5" stroke="currentColor" stroke-width="1.3" />
               </svg>
-              <span id="copyCurlLabel">Copy cURL</span>
+              <span id="copyCurlLabel">Copiar cURL</span>
             </button>
 
-            <a class="util-btn util-link" href="/docs" target="_blank" rel="noopener noreferrer">
-              <span>Scalar /docs</span>
+            <a
+              class="util-btn util-link"
+              href="/docs"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir documentación interactiva de la API en /docs"
+            >
+              <span>API /docs</span>
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
                 <path d="M3.5 8.5L8.5 3.5M8.5 3.5H4.5M8.5 3.5V7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
@@ -126,52 +130,48 @@
               </svg>
               <span id="filePillLabel">sample_returns.csv</span>
             </button>
-            <span>con techo CVaR(95%) ≤</span>
+            <span
+              class="rule-has-tip"
+              title="Medido con CVaR al 95% anualizado: pérdida promedio esperada en el 5% de los peores días."
+            >con riesgo máximo anual de</span>
             <button
               type="button"
               class="rule-pill rule-pill-value is-cobalt"
               id="riskPillBtn"
               aria-haspopup="dialog"
               aria-expanded="false"
+              title="Medido con CVaR al 95% anualizado: pérdida promedio esperada en el 5% de los peores días."
             >
               <span id="riskPillValue">25.0%</span>
               <span class="pill-glyph" id="riskPillGlyph" aria-hidden="true">↕</span>
             </button>
-            <span class="rule-break">limitando cada activo a</span>
-            <button
-              type="button"
-              class="rule-pill rule-pill-value"
-              id="maxWeightPillBtn"
-              aria-haspopup="dialog"
-              aria-expanded="false"
-            >
-              <span id="maxWeightPillValue">15.0%</span>
-              <span class="pill-glyph" id="maxWeightPillGlyph" aria-hidden="true">↕</span>
-            </button>
-            <span class="rule-clause-normal" id="ruleClauseNormal">
-              <span>bajo</span>
-              <span
-                class="rule-chip-mono"
-                title="Parámetros por defecto del servidor: Type-1 Wasserstein DRO-CVaR (α = 0.95, radio ε = 0.05 · σ̃ mediana diaria)"
+            <span class="rule-break">y peso máximo por activo de</span>
+            <span class="rule-inline-group">
+              <button
+                type="button"
+                class="rule-pill rule-pill-value"
+                id="maxWeightPillBtn"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                title="Porcentaje máximo del portafolio asignado a un solo activo."
               >
-                <span>α=0.95 · ε=0.05·σ̃</span>
-                <span class="chip-default-tag">defecto</span>
-              </span>
-              <span>y exigir verificación</span>
+                <span id="maxWeightPillValue">15.0%</span>
+                <span class="pill-glyph" id="maxWeightPillGlyph" aria-hidden="true">↕</span>
+              </button><span class="rule-punct">,</span>
             </span>
-            <span class="rule-clause-error" id="ruleClauseError" hidden>
-              <span>en modo</span>
+            <span>protegiendo contra escenarios extremos</span>
+            <span class="rule-inline-group">
+              <span class="rule-punct">(</span><span
+                class="rule-chip-emerald"
+                title="Wasserstein DRO-CVaR (α=0.95, ε=0.05·σ̃): si el riesgo pedido es imposible, rechaza con HTTP 422 en vez de devolver un portafolio que lo viole."
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="8" cy="8" r="7" fill="currentColor" />
+                  <path d="M5 8.1L7.1 10.2L11.2 6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Modelo robusto</span>
+              </span><span class="rule-punct">).</span>
             </span>
-            <span
-              class="rule-chip-emerald"
-              title="Nunca emite pesos NaN ni relaja restricciones en silencio; ante infactibilidad devuelve HTTP 422"
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <circle cx="8" cy="8" r="7" fill="currentColor" />
-                <path d="M5 8.1L7.1 10.2L11.2 6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>Fail-closed</span>
-            </span><span class="rule-period" id="rulePeriod">.</span>
           </p>
           <input
             type="file"
@@ -185,13 +185,23 @@
         <!-- KPI Summary Strip & View Switcher (200 OK mode) -->
         <section class="kpi-row" id="kpiRow" aria-label="Resumen de métricas y vistas">
           <div class="kpi-summary" id="kpiSummary">
-            <span class="kpi-strong" id="kpiReturn">Retorno —</span>
+            <span
+              class="kpi-strong"
+              id="kpiReturn"
+              title="Retorno promedio anualizado sobre los datos históricos del CSV (252 días hábiles por año)."
+            >Retorno anual —</span>
             <span class="kpi-dot" aria-hidden="true">·</span>
-            <span class="kpi-vol" id="kpiVol">Vol —</span>
+            <span
+              class="kpi-vol"
+              id="kpiVol"
+              title="Volatilidad anualizada del portafolio comparada contra repartir en partes iguales (1/N)."
+            >Volatilidad —</span>
             <span class="kpi-dot" aria-hidden="true">·</span>
-            <span class="kpi-muted" id="kpiNeff">N_eff —</span>
-            <span class="kpi-dot" aria-hidden="true">·</span>
-            <span class="kpi-accent" id="kpiCapNote">Cargando portafolio…</span>
+            <span
+              class="kpi-muted"
+              id="kpiNeff"
+              title="Diversificación efectiva (1 / Σw²): cantidad equivalente de activos con igual peso."
+            >Cargando portafolio…</span>
           </div>
 
           <div class="view-tabs" role="tablist" aria-label="Vista de resultados">
@@ -213,7 +223,7 @@
               data-view="curve"
               id="tabCurve"
             >
-              Curva $100 (in-sample)
+              Simulación $100 (histórico)
             </button>
             <button
               type="button"
@@ -263,28 +273,31 @@
             </div>
           </section>
 
-          <!-- TAB 2: Cumulative $100 Growth Curve (In-Sample) -->
+          <!-- TAB 2: Cumulative $100 Growth Curve (Historical) -->
           <section class="curve-card" id="panelCurve" role="tabpanel" aria-labelledby="tabCurve" hidden>
             <div class="curve-header">
               <div class="curve-legend">
                 <div class="legend-item">
                   <span class="legend-swatch is-cobalt"></span>
-                  <span class="legend-title">DRO-CVaR (95%) · in-sample</span>
+                  <span class="legend-title">Portafolio óptimo (histórico)</span>
                   <span class="legend-stat" id="curveOptStat">—</span>
                 </div>
                 <div class="legend-item">
                   <span class="legend-swatch is-benchmark"></span>
-                  <span class="legend-title">1/N Igual ponderación</span>
+                  <span
+                    class="legend-title"
+                    title="Portafolio de referencia que reparte el capital en partes iguales entre todos los activos."
+                  >Igual peso (1/N)</span>
                   <span class="legend-stat is-muted" id="curveEqStat">—</span>
                 </div>
               </div>
               <div class="curve-range" id="curveRange">—</div>
             </div>
             <p class="curve-caption">
-              Simulación histórica <strong>in-sample</strong> aplicando pesos constantes sobre el CSV cargado; no constituye un backtest <em>out-of-sample</em>.
+              Simulación histórica sobre los datos del CSV cargado (no predice retornos futuros).
             </p>
             <div class="curve-canvas-wrap" id="curveCanvasWrap">
-              <svg class="curve-svg" id="curveSvg" viewBox="0 0 960 320" role="img" aria-label="Curva acumulada in-sample de $100: DRO-CVaR vs 1/N"></svg>
+              <svg class="curve-svg" id="curveSvg" viewBox="0 0 960 320" role="img" aria-label="Simulación histórica de $100: Portafolio óptimo vs Igual peso (1/N)"></svg>
               <div class="curve-tooltip" id="curveTooltip" hidden></div>
             </div>
           </section>
@@ -314,8 +327,8 @@
             </div>
           </section>
 
-          <!-- HTTP 422 / 413 Fail-Closed Error Stage -->
-          <section class="error-stage" id="panelError" hidden aria-label="Rechazo fail-closed">
+          <!-- HTTP Error Stage -->
+          <section class="error-stage" id="panelError" hidden aria-label="Solicitud rechazada">
             <div class="fail-closed-card">
               <div class="fail-closed-head">
                 <div class="fail-closed-title">
@@ -324,9 +337,9 @@
                     <path d="M8 6.2V9.4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
                     <circle cx="8" cy="11.2" r="0.75" fill="currentColor" />
                   </svg>
-                  <span id="errorCardTitle">Techo de riesgo infactible · Solicitud rechazada (Fail-Closed)</span>
+                  <span id="errorCardTitle">Riesgo imposible con estos activos</span>
                 </div>
-                <span class="fail-closed-zero">0 pesos emitidos</span>
+                <span class="fail-closed-zero">Sin pesos emitidos</span>
               </div>
 
               <div class="fail-closed-body">
@@ -339,10 +352,10 @@
                       <span class="status-dot is-rose"></span>
                       <span id="breachRequestedLabel">Pedido: —</span>
                     </span>
-                    <span class="breach-gap" id="breachGapLabel">Brecha infactible: —</span>
+                    <span class="breach-gap" id="breachGapLabel">Diferencia: —</span>
                     <span class="breach-min">
                       <span class="status-dot is-emerald"></span>
-                      <span id="breachMinLabel">Mínimo alcanzable: —</span>
+                      <span id="breachMinLabel">Mínimo posible: —</span>
                     </span>
                   </div>
 
@@ -378,10 +391,10 @@
           </section>
         </main>
 
-        <!-- Bottom Tie-Out Verification Strip (Always Visible) -->
+        <!-- Bottom Verification Strip (Always Visible) -->
         <footer class="tieout-bar" id="tieoutBar">
           <div class="tieout-text" id="tieoutText">
-            Conectando con POST /optimize-portfolio…
+            Calculando portafolio óptimo…
           </div>
           <div class="tieout-badge is-loading" id="tieoutBadge">
             <span class="badge-icon" id="tieoutBadgeIcon" aria-hidden="true"></span>
@@ -405,8 +418,11 @@
     >
       <div class="popover-handle" aria-hidden="true"></div>
       <div class="popover-head">
-        <span class="popover-title" id="popoverTitle">Techo CVaR (95%)</span>
-        <span class="popover-step-hint" id="popoverStepHint">Pasos de 1%</span>
+        <div class="popover-head-top">
+          <span class="popover-title" id="popoverTitle">Riesgo máximo anual</span>
+          <span class="popover-step-hint" id="popoverStepHint">Pasos de 1%</span>
+        </div>
+        <p class="popover-subtitle" id="popoverSubtitle">Pérdida promedio en el 5% de peores días</p>
       </div>
 
       <div class="stepper-control">
@@ -443,29 +459,29 @@
       <button type="button" class="preset-option" role="menuitem" data-preset="defensive">
         <span class="preset-option-main">
           <strong>Defensivo 25%</strong>
-          <small>CVaR ≤ 25% · Tope 15% · Soft-cap ℓ∞</small>
+          <small>Riesgo ≤ 25% · Tope 15%</small>
         </span>
         <span class="preset-tag is-cobalt">25%</span>
       </button>
       <button type="button" class="preset-option" role="menuitem" data-preset="balanced">
         <span class="preset-option-main">
           <strong>Balanceado 35%</strong>
-          <small>CVaR ≤ 35% · Tope 15% · Crecimiento</small>
+          <small>Riesgo ≤ 35% · Tope 15%</small>
         </span>
         <span class="preset-tag">35%</span>
       </button>
       <button type="button" class="preset-option" role="menuitem" data-preset="unconstrained">
         <span class="preset-option-main">
-          <strong>Sin techo activo 100%</strong>
-          <small>CVaR ≤ 100% · Tope 15% · Máx retorno</small>
+          <strong>Sin tope de riesgo 100%</strong>
+          <small>Riesgo ≤ 100% · Máx. retorno</small>
         </span>
         <span class="preset-tag">100%</span>
       </button>
       <div class="preset-divider" role="separator"></div>
       <button type="button" class="preset-option is-danger" role="menuitem" data-preset="infeasible">
         <span class="preset-option-main">
-          <strong>Probar 422 (5%)</strong>
-          <small>Verifica rechazo fail-closed en vivo</small>
+          <strong>Probar error 422 (5%)</strong>
+          <small>Verifica rechazo cuando el riesgo es imposible</small>
         </span>
         <span class="preset-tag is-rose">422</span>
       </button>

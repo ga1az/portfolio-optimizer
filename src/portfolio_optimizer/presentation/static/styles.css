@@ -433,9 +433,32 @@ input:focus-visible {
   row-gap: 8px;
 }
 
-.rule-clause-normal,
-.rule-clause-error {
-  display: contents;
+.rule-inline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rule-punct {
+  color: var(--ink-subtle);
+  user-select: none;
+}
+
+.rule-has-tip {
+  cursor: help;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(100, 116, 139, 0.45);
+  text-underline-offset: 4px;
+}
+
+.rule-chip-emerald[title],
+.kpi-summary [title],
+.status-badge[title],
+.legend-title[title],
+.tieout-text[title] {
+  cursor: help;
 }
 
 .rule-pill {
@@ -1542,6 +1565,12 @@ input:focus-visible {
 
 .popover-head {
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.popover-head-top {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1556,6 +1585,13 @@ input:focus-visible {
 .popover-step-hint {
   font-size: 11.5px;
   color: var(--ink-muted);
+}
+
+.popover-subtitle {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-subtle);
 }
 
 .stepper-control {
@@ -1729,7 +1765,7 @@ input:focus-visible {
 .preset-menu {
   position: fixed;
   z-index: 60;
-  width: 264px;
+  width: 292px;
   padding: 6px;
   border-radius: var(--r-panel);
   border: 1px solid var(--border-strong);
@@ -1951,6 +1987,11 @@ input:focus-visible {
 
   .rule-pill-file {
     max-width: 100%;
+    min-width: 0;
+  }
+
+  .rule-inline-group {
+    max-width: 100%;
   }
 
   .rule-chip-mono,
@@ -1974,14 +2015,16 @@ input:focus-visible {
 
   .view-tabs {
     width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
   }
 
   .view-tab {
+    flex: 1 1 auto;
     min-height: 36px;
     height: 36px;
-    font-size: 12px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    text-align: center;
   }
 
   .stage {
@@ -2080,6 +2123,12 @@ input:focus-visible {
 
   .curve-canvas-wrap {
     min-height: 220px;
+  }
+
+  .curve-tooltip {
+    max-width: calc(100% - 16px);
+    white-space: normal;
+    font-size: 10.5px;
   }
 
   .json-card {

@@ -28,8 +28,8 @@
   const PRESETS = Object.freeze({
     defensive: { label: "Defensivo 25%", riskLevel: 0.25, maxWeight: 0.15 },
     balanced: { label: "Balanceado 35%", riskLevel: 0.35, maxWeight: 0.15 },
-    unconstrained: { label: "Sin techo activo 100%", riskLevel: 1.0, maxWeight: 0.15 },
-    infeasible: { label: "Probar 422 (5%)", riskLevel: 0.05, maxWeight: 0.15 },
+    unconstrained: { label: "Sin tope de riesgo 100%", riskLevel: 1.0, maxWeight: 0.15 },
+    infeasible: { label: "Probar error 422 (5%)", riskLevel: 0.05, maxWeight: 0.15 },
   });
 
   const state = {
@@ -76,15 +76,11 @@
     maxWeightPillBtn: document.getElementById("maxWeightPillBtn"),
     maxWeightPillValue: document.getElementById("maxWeightPillValue"),
     maxWeightPillGlyph: document.getElementById("maxWeightPillGlyph"),
-    ruleClauseNormal: document.getElementById("ruleClauseNormal"),
-    ruleClauseError: document.getElementById("ruleClauseError"),
-    rulePeriod: document.getElementById("rulePeriod"),
 
     kpiRow: document.getElementById("kpiRow"),
     kpiReturn: document.getElementById("kpiReturn"),
     kpiVol: document.getElementById("kpiVol"),
     kpiNeff: document.getElementById("kpiNeff"),
-    kpiCapNote: document.getElementById("kpiCapNote"),
     viewTabs: Array.from(document.querySelectorAll(".view-tab")),
 
     panelAllocation: document.getElementById("panelAllocation"),
@@ -135,6 +131,7 @@
     popoverBackdrop: document.getElementById("popoverBackdrop"),
     stepperPopover: document.getElementById("stepperPopover"),
     popoverTitle: document.getElementById("popoverTitle"),
+    popoverSubtitle: document.getElementById("popoverSubtitle"),
     popoverStepHint: document.getElementById("popoverStepHint"),
     stepMinusBtn: document.getElementById("stepMinusBtn"),
     stepPlusBtn: document.getElementById("stepPlusBtn"),
@@ -563,6 +560,25 @@
     return null;
   }
 
+  function formatErrorBadgeLabel(status, errorCode) {
+    if (status === 0 || errorCode === "network_error") return "Error de red";
+    if (
+      status === 503 ||
+      errorCode === "server_busy" ||
+      errorCode === "solver_time_limit_exceeded"
+    ) {
+      return "HTTP 503 · Ocupado";
+    }
+    if (status >= 500) return "Error del servidor";
+    if (status === 413 || errorCode === "file_too_large") return "HTTP 413 · Muy grande";
+    if (status === 422) {
+      const isInfeasible =
+        errorCode === "risk_level_infeasible" || errorCode === "infeasible_max_weight";
+      return isInfeasible ? "HTTP 422 · Infactible" : "HTTP 422 · Datos inválidos";
+    }
+    return `HTTP ${status} · Error`;
+  }
+
   function renderLoadingState() {
     el.tieoutBadge.className = "tieout-badge is-loading";
     el.tieoutBadgeIcon.textContent = "◌";
@@ -593,10 +609,10 @@
       el.presetChipLabel.textContent = PRESETS[matchedKey].label;
       el.presetMenuBtn.classList.remove("is-custom");
     } else if (matchedKey === "infeasible") {
-      el.presetChipLabel.textContent = "Infactible 5% (422)";
+      el.presetChipLabel.textContent = PRESETS.infeasible.label;
       el.presetMenuBtn.classList.add("is-custom");
     } else {
-      el.presetChipLabel.textContent = `CVaR ${fmtPct(state.riskLevel, 0)} · Tope ${fmtPct(state.maxWeight, 0)}`;
+      el.presetChipLabel.textContent = `Riesgo ${fmtPct(state.riskLevel, 0)} · Tope ${fmtPct(state.maxWeight, 0)}`;
       el.presetMenuBtn.classList.add("is-custom");
     }
 
@@ -605,8 +621,10 @@
     if (isError) {
       const st = state.lastResponse.status;
       el.httpErrorPill.classList.toggle("is-warning", st === 503);
-      el.httpErrorPillText.textContent =
-        st === 0 ? `Error de red · ${errorCode}` : `HTTP ${st} · ${errorCode}`;
+      el.httpErrorPillText.textContent = formatErrorBadgeLabel(st, errorCode);
+      el.httpErrorPill.title = `Código técnico: ${errorCode}`;
+    } else {
+      el.httpErrorPill.removeAttribute("title");
     }
 
     for (const opt of el.presetOptions) {
@@ -628,10 +646,6 @@
     el.maxWeightPillBtn.classList.toggle("is-error", maxWeightInfeasible);
     el.maxWeightPillBtn.classList.toggle("is-open", state.openPopover === "maxWeight");
     el.maxWeightPillGlyph.textContent = maxWeightInfeasible ? "⚠" : "↕";
-
-    el.ruleClauseNormal.hidden = isError;
-    el.ruleClauseError.hidden = !isError;
-    el.rulePeriod.hidden = isError;
   }
 
   function renderKpisAndViewTabs() {
@@ -642,25 +656,23 @@
 
     const a = res.analytics;
     if (a.hasTimeSeries) {
-      el.kpiReturn.textContent = `Retorno ${fmtSignedPct(a.annReturn, 2)}`;
-      const volDiffText = `${a.volVsEq <= 0 ? "" : "+"}${(a.volVsEq * 100).toFixed(1)}% vs 1/N`;
-      el.kpiVol.textContent = `Vol ${fmtPct(a.annVol, 2)} (${volDiffText})`;
+      el.kpiReturn.textContent = `Retorno anual ${fmtSignedPct(a.annReturn, 2)}`;
+      el.kpiReturn.title =
+        "Retorno promedio anualizado sobre los datos históricos del CSV (252 días hábiles por año).";
+      const volDiffText = `${a.volVsEq <= 0 ? "" : "+"}${(a.volVsEq * 100).toFixed(1)}% vs igual peso`;
+      el.kpiVol.textContent = `Volatilidad ${fmtPct(a.annVol, 2)} (${volDiffText})`;
+      el.kpiVol.title = `Volatilidad anualizada del portafolio (${fmtPct(a.annVol, 2)}) comparada contra igual peso 1/N (${fmtPct(a.eqAnnVol, 2)}).`;
       el.kpiVol.classList.toggle("is-neutral", a.volVsEq > 0);
     } else {
-      el.kpiReturn.textContent = `Σw ${fmtPct(a.sumWeights, 2)}`;
-      el.kpiVol.textContent = `${Object.keys(res.payload.optimal_portfolio).length} activos`;
+      el.kpiReturn.textContent = `Suma ${fmtPct(a.sumWeights, 2)}`;
+      el.kpiReturn.title = "Suma total de pesos del portafolio.";
+      el.kpiVol.textContent = `${Object.keys(res.payload.optimal_portfolio).length} instrumentos`;
+      el.kpiVol.title = "Cantidad total de instrumentos incluidos en el CSV.";
       el.kpiVol.classList.add("is-neutral");
     }
 
-    el.kpiNeff.textContent = `N_eff ${a.nEff.toFixed(2)}`;
-
-    if (a.isSoftCapped) {
-      el.kpiCapNote.textContent = `Soft-cap ℓ∞ en ${fmtPct(a.maxActiveWeight, 2)}`;
-    } else if (a.isHardCapped) {
-      el.kpiCapNote.textContent = `Tope activo en ${fmtPct(a.maxActiveWeight, 2)}`;
-    } else {
-      el.kpiCapNote.textContent = `Máx peso ${fmtPct(a.maxActiveWeight, 2)}`;
-    }
+    el.kpiNeff.textContent = `${a.nEff.toFixed(1)} activos efectivos`;
+    el.kpiNeff.title = `Diversificación efectiva (N_eff = 1 / Σw² = ${a.nEff.toFixed(2)}): equivale a repartir en ${a.nEff.toFixed(2)} activos de igual peso.`;
 
     for (const tab of el.viewTabs) {
       const selected = tab.dataset.view === state.activeView;
@@ -690,9 +702,9 @@
     if (KNOWN_ETFS[ticker]) return KNOWN_ETFS[ticker];
     const annVol = state.parsedCsv?.assetAnnVols?.[ticker];
     if (typeof annVol === "number" && Number.isFinite(annVol)) {
-      return `σ ${fmtPct(annVol, 1)} anual`;
+      return `Vol. ${fmtPct(annVol, 1)} anual`;
     }
-    return "Activo del universo";
+    return "Instrumento del CSV";
   }
 
   function renderLedger() {
@@ -779,13 +791,16 @@
       const badge = document.createElement("span");
       if (isRowHardCap) {
         badge.className = "status-badge is-hardcap";
-        badge.textContent = "Tope";
+        badge.textContent = "En tope";
+        badge.title = "Alcanzó el peso máximo configurado";
       } else if (isRowSoftCap) {
         badge.className = "status-badge is-softcap";
-        badge.textContent = "Soft-cap ℓ∞";
+        badge.textContent = "En tope";
+        badge.title = "Limitado por el tope de concentración del modelo robusto";
       } else {
         badge.className = "status-badge is-active";
         badge.textContent = "Activo";
+        badge.title = "Peso dentro del límite permitido";
       }
       statusCell.appendChild(badge);
 
@@ -820,8 +835,12 @@
 
     const optEnd = a.optWealth[a.optWealth.length - 1];
     const eqEnd = a.eqWealth[a.eqWealth.length - 1];
-    el.curveOptStat.textContent = `$${optEnd.toFixed(1)} · Ret ${fmtSignedPct(a.annReturn, 1)} · Vol ${fmtPct(a.annVol, 1)} · MaxDD ${fmtPct(a.optMaxDd, 1)}`;
-    el.curveEqStat.textContent = `$${eqEnd.toFixed(1)} · Ret ${fmtSignedPct(a.eqAnnReturn, 1)} · Vol ${fmtPct(a.eqAnnVol, 1)} · MaxDD ${fmtPct(a.eqMaxDd, 1)}`;
+    el.curveOptStat.textContent = `$${optEnd.toFixed(1)} · Ret. ${fmtSignedPct(a.annReturn, 1)} · Vol. ${fmtPct(a.annVol, 1)} · Caída máx. ${fmtPct(a.optMaxDd, 1)}`;
+    el.curveOptStat.title =
+      "Valor final de $100 invertidos · Retorno anualizado · Volatilidad anualizada · Caída máxima desde el máximo previo (Max Drawdown)";
+    el.curveEqStat.textContent = `$${eqEnd.toFixed(1)} · Ret. ${fmtSignedPct(a.eqAnnReturn, 1)} · Vol. ${fmtPct(a.eqAnnVol, 1)} · Caída máx. ${fmtPct(a.eqMaxDd, 1)}`;
+    el.curveEqStat.title =
+      "Valor final de $100 en partes iguales (1/N) · Retorno anualizado · Volatilidad anualizada · Caída máxima (Max Drawdown)";
     el.curveRange.textContent = `${a.dates[1]} → ${a.dates[a.dates.length - 1]} (${a.dates.length - 1} días)`;
 
     const W = 960;
@@ -993,7 +1012,7 @@
       dotEq.setAttribute("visibility", "visible");
 
       const spread = a.optWealth[idx] - a.eqWealth[idx];
-      el.curveTooltip.textContent = `${a.dates[idx]}  ·  DRO-CVaR $${a.optWealth[idx].toFixed(2)}  |  1/N $${a.eqWealth[idx].toFixed(2)} (${spread >= 0 ? "+" : ""}${spread.toFixed(2)})`;
+      el.curveTooltip.textContent = `${a.dates[idx]}  ·  Óptimo $${a.optWealth[idx].toFixed(2)}  |  Igual peso $${a.eqWealth[idx].toFixed(2)} (${spread >= 0 ? "+" : ""}${spread.toFixed(2)})`;
       el.curveTooltip.hidden = false;
       const tipPct = clamp((cx / W) * 100, 12, 82);
       el.curveTooltip.style.left = `${tipPct}%`;
@@ -1046,13 +1065,11 @@
     if (code === "risk_level_infeasible" && typeof details.min_achievable_risk === "number") {
       const req = Number(details.requested_risk_level ?? state.riskLevel);
       const minRisk = Number(details.min_achievable_risk);
-      const gapPp = (req - minRisk) * 100;
-      const nAssets = state.parsedCsv?.tickers?.length || 12;
-      const suggested = roundTo(Math.ceil(minRisk * 1000) / 1000 + 0.004, 4);
+      const gapPp = Math.abs((minRisk - req) * 100);
+      const targetRisk = roundTo(Math.ceil((minRisk + 1e-6) * 10000) / 10000, 4);
 
-      el.errorCardTitle.textContent =
-        "Techo de riesgo infactible · Solicitud rechazada (Fail-Closed)";
-      el.errorCardDesc.textContent = `El techo pedido (${fmtPct(req, 2)}) está por debajo del mínimo CVaR(95%) alcanzable (${fmtPct(minRisk, 2)}) para este universo de ${nAssets} activos con max_weight = ${fmtPct(state.maxWeight, 1)}. Para proteger el mandato de riesgo, el motor LP devuelve HTTP 422 en lugar de relajar silenciosamente la restricción.`;
+      el.errorCardTitle.textContent = "Riesgo imposible con estos activos";
+      el.errorCardDesc.textContent = `El riesgo pedido (${fmtPct(req, 2)}) es menor al mínimo posible con estos activos (${fmtPct(minRisk, 2)}).`;
 
       const maxScale = Math.max(0.5, Math.ceil((minRisk * 100 + 15) / 10) * 0.1);
       const reqPct = clamp((req / maxScale) * 100, 1.5, 98.5);
@@ -1060,20 +1077,20 @@
 
       el.breachBox.hidden = false;
       el.breachRequestedLabel.textContent = `Pedido: ${fmtPct(req, 2)}`;
-      el.breachGapLabel.textContent = `Brecha infactible: ${gapPp.toFixed(2)} pp`;
-      el.breachMinLabel.textContent = `Mínimo alcanzable: ${fmtPct(minRisk, 2)}`;
+      el.breachGapLabel.textContent = `Diferencia: ${gapPp.toFixed(2)} pp`;
+      el.breachMinLabel.textContent = `Mínimo posible: ${fmtPct(minRisk, 2)}`;
       el.breachZoneRose.style.width = `${minPct.toFixed(2)}%`;
       el.breachMarkerReq.style.left = `${reqPct.toFixed(2)}%`;
       el.breachMarkerMin.style.left = `${minPct.toFixed(2)}%`;
       el.breachTickReq.textContent = `${fmtPct(req, 1)} pedido`;
-      el.breachTickMin.textContent = `${fmtPct(minRisk, 2)} piso LP`;
+      el.breachTickMin.textContent = `${fmtPct(minRisk, 2)} mínimo`;
       el.breachTickMax.textContent = `${Math.round(maxScale * 100)}%`;
 
       addAction(
-        `Ajustar al mínimo factible (${fmtPct(suggested, 1)})`,
+        `Ajustar al mínimo (${fmtPct(minRisk, 2)})`,
         "btn-primary-cobalt",
         () => {
-          state.riskLevel = suggested;
+          state.riskLevel = targetRisk;
           renderTopbarAndPills();
           scheduleOptimize(0);
         },
@@ -1084,11 +1101,10 @@
     } else if (code === "infeasible_max_weight") {
       const assetCount = Number(details.asset_count ?? state.parsedCsv?.tickers?.length ?? 12);
       const minWeight = Math.ceil((1 / Math.max(1, assetCount)) * 1000) / 1000 + 0.005;
-      el.errorCardTitle.textContent =
-        "Tope por activo infactible · Solicitud rechazada (Fail-Closed)";
-      el.errorCardDesc.textContent = `Con ${assetCount} activos y max_weight = ${fmtPct(state.maxWeight, 1)}, la suma máxima alcanzable es ${fmtPct(assetCount * state.maxWeight, 1)} (< 100%). El motor exige Σw = 100% sin violar límites y rechaza la solicitud con HTTP 422.`;
+      el.errorCardTitle.textContent = "Peso máximo por activo insuficiente";
+      el.errorCardDesc.textContent = `Con ${assetCount} activos y un tope de ${fmtPct(state.maxWeight, 1)} por activo, el portafolio solo suma ${fmtPct(assetCount * state.maxWeight, 1)} y no puede llegar al 100%.`;
       addAction(
-        `Ajustar tope mínimo (${fmtPct(minWeight, 1)})`,
+        `Ajustar al tope mínimo (${fmtPct(minWeight, 1)})`,
         "btn-primary-cobalt",
         () => {
           state.maxWeight = roundTo(clamp(minWeight, 0.01, 1.0), 4);
@@ -1103,11 +1119,10 @@
       const maxBytes = typeof details.max_bytes === "number" ? details.max_bytes : null;
       const limitHint =
         maxBytes !== null
-          ? ` El límite de CSV configurado es ${(maxBytes / (1024 * 1024)).toFixed(1)} MiB.`
+          ? ` El tamaño máximo permitido es ${(maxBytes / (1024 * 1024)).toFixed(1)} MB.`
           : "";
-      el.errorCardTitle.textContent =
-        "Carga demasiado grande · Rechazo en streaming ASGI (HTTP 413)";
-      el.errorCardDesc.textContent = `El cuerpo de la solicitud o el archivo CSV supera el tamaño máximo permitido por el servidor.${limitHint} El middleware ASGI en streaming corta la transmisión con HTTP 413 antes del parseo multipart y sin almacenar archivos temporales en disco.`;
+      el.errorCardTitle.textContent = "Archivo demasiado grande (HTTP 413)";
+      el.errorCardDesc.textContent = `El archivo CSV supera el tamaño máximo aceptado por el servidor.${limitHint} Sube un archivo más liviano o vuelve al ejemplo.`;
       if (state.isCustomFile) {
         addAction(
           "Restaurar sample_returns.csv",
@@ -1123,16 +1138,14 @@
       code === "solver_time_limit_exceeded"
     ) {
       const retryHint = res.retryAfterSec
-        ? ` El servidor indicó Retry-After: ${res.retryAfterSec} s.`
-        : " Puedes volver a intentar la consulta en unos segundos.";
+        ? ` Intenta nuevamente en ${res.retryAfterSec} segundos.`
+        : " Intenta nuevamente en unos segundos.";
       if (code === "solver_time_limit_exceeded") {
-        el.errorCardTitle.textContent =
-          "Tiempo límite del solver excedido · HTTP 503";
-        el.errorCardDesc.textContent = `El solver LP alcanzó el presupuesto máximo de tiempo compartido sin converger dentro del SLA.${retryHint} Ningún peso parcial fue emitido.`;
+        el.errorCardTitle.textContent = "La optimización tardó demasiado (HTTP 503)";
+        el.errorCardDesc.textContent = `El cálculo superó el tiempo máximo permitido y se detuvo sin generar un portafolio incompleto.${retryHint}`;
       } else {
-        el.errorCardTitle.textContent =
-          "Servidor ocupado (control de admisión) · HTTP 503";
-        el.errorCardDesc.textContent = `Todos los cupos de optimización concurrente están temporalmente ocupados para proteger la latencia y disponibilidad del servicio.${retryHint}`;
+        el.errorCardTitle.textContent = "Servidor ocupado (HTTP 503)";
+        el.errorCardDesc.textContent = `El servidor está procesando demasiadas optimizaciones al mismo tiempo.${retryHint}`;
       }
       addAction(
         res.retryAfterSec ? `Reintentar (sugerido ${res.retryAfterSec} s)` : "Reintentar ahora",
@@ -1146,19 +1159,19 @@
         );
       }
     } else if (res.status === 0 || code === "network_error") {
-      el.errorCardTitle.textContent = "Error de red · Sin conexión con el servidor";
+      el.errorCardTitle.textContent = "Sin conexión con el servidor";
       el.errorCardDesc.textContent =
-        "No fue posible establecer conexión con POST /optimize-portfolio. Verifica tu red o que el servicio FastAPI esté en ejecución y vuelve a intentarlo.";
+        "No se pudo conectar con el servicio de optimización. Revisa tu conexión o verifica que el servidor esté encendido.";
       addAction("Reintentar conexión", "btn-primary-cobalt", () => scheduleOptimize(0), true);
     } else if (res.status >= 500) {
-      el.errorCardTitle.textContent = `Error del servidor · HTTP ${res.status}`;
+      el.errorCardTitle.textContent = `Error del servidor (HTTP ${res.status})`;
       el.errorCardDesc.textContent =
-        "Ocurrió un fallo interno inesperado al procesar la solicitud. El servicio abortó la respuesta sin emitir pesos.";
+        "Ocurrió un problema inesperado al calcular el portafolio. No se emitió ningún resultado.";
       addAction("Reintentar solicitud", "btn-primary-cobalt", () => scheduleOptimize(0), true);
     } else {
-      const clientHint = state.csvWarning ? ` Detalle detectado en el CSV: ${state.csvWarning}` : "";
-      el.errorCardTitle.textContent = `Validación rechazada (${code}) · Fail-Closed`;
-      el.errorCardDesc.textContent = `El archivo CSV o los parámetros enviados no cumplen las invariantes del dominio financiero (fechas ISO ascendentes, retornos diarios decimales finitos en [-1.0, 4.0], sin NaN parciales y restricciones válidas). El servicio rechaza la solicitud en modo fail-closed sin emitir pesos.${clientHint}`;
+      const clientHint = state.csvWarning ? ` Detalle detectado: ${state.csvWarning}` : "";
+      el.errorCardTitle.textContent = "Datos o parámetros inválidos (HTTP 422)";
+      el.errorCardDesc.textContent = `Revisa que el CSV tenga fechas válidas en orden ascendente, retornos diarios en decimal (entre -1.0 y 4.0, sin celdas vacías) y límites mayores a cero.${clientHint}`;
       if (state.isCustomFile) {
         addAction(
           "Restaurar sample_returns.csv",
@@ -1192,62 +1205,63 @@
 
     if (res.ok) {
       const a = res.analytics;
-      const cvarSegment = a.hasTimeSeries
-        ? `CVaR ${fmtPct(a.wcCvarAnn, 2)} ≤ ${fmtPct(state.riskLevel, 2)} (α=0.95, ε=0.05·σ̃ por defecto)`
-        : `Techo CVaR ≤ ${fmtPct(state.riskLevel, 2)}`;
-      const capLabel = a.isSoftCapped ? "Soft-cap" : "Máx";
-      el.tieoutText.textContent = `Todas las restricciones cuadran · Σw = ${fmtPct(a.sumWeights, 2)} · ${cvarSegment} · ${capLabel} ${fmtPct(a.maxActiveWeight, 2)} ≤ ${fmtPct(state.maxWeight, 2)}`;
+      const riskSegment = a.hasTimeSeries
+        ? `Riesgo ${fmtPct(a.wcCvarAnn, 2)} ≤ ${fmtPct(state.riskLevel, 2)}`
+        : `Riesgo máx. ≤ ${fmtPct(state.riskLevel, 2)}`;
+      el.tieoutText.textContent = `Portafolio válido · Suma ${fmtPct(a.sumWeights, 2)} · ${riskSegment} · Peso máx. ${fmtPct(a.maxActiveWeight, 2)} ≤ ${fmtPct(state.maxWeight, 2)}`;
+      el.tieoutText.title =
+        "Verificado por el servidor: suma de pesos = 100%, CVaR al 95% anualizado (Wasserstein DRO, α=0.95, ε=0.05·σ̃) dentro del límite y ningún activo supera el tope.";
       el.tieoutBadge.className = "tieout-badge is-verified";
       el.tieoutBadgeIcon.textContent = "✓";
-      el.tieoutBadgeText.textContent = `Verificado · ${res.latencyMs} ms`;
+      el.tieoutBadgeText.textContent = `Listo · ${res.latencyMs} ms`;
     } else {
       const code = res.payload?.error?.code || "error";
+      el.tieoutText.removeAttribute("title");
+      const badgeLabel = formatErrorBadgeLabel(res.status, code);
       if (res.status === 0 || code === "network_error") {
         el.tieoutText.textContent =
-          "Sin conexión con POST /optimize-portfolio · Verifica disponibilidad del servidor";
+          "No se pudo conectar con el servidor · Revisa tu conexión";
         el.tieoutBadge.className = "tieout-badge is-error";
         el.tieoutBadgeIcon.textContent = "⚠";
-        el.tieoutBadgeText.textContent = "Error de red";
+        el.tieoutBadgeText.textContent = badgeLabel;
       } else if (
         res.status === 503 ||
         code === "server_busy" ||
         code === "solver_time_limit_exceeded"
       ) {
         const retryNote = res.retryAfterSec
-          ? `Reintentar en ${res.retryAfterSec} s (Retry-After)`
-          : "Reintentar en unos segundos";
-        el.tieoutText.textContent = `Servicio temporalmente ocupado (${code}) · ${retryNote}`;
+          ? `Intenta de nuevo en ${res.retryAfterSec} s`
+          : "Intenta de nuevo en unos segundos";
+        el.tieoutText.textContent = `El servidor está ocupado temporalmente · ${retryNote}`;
         el.tieoutBadge.className = "tieout-badge is-warning";
         el.tieoutBadgeIcon.textContent = "⏳";
-        el.tieoutBadgeText.textContent = "HTTP 503 · Ocupado";
+        el.tieoutBadgeText.textContent = badgeLabel;
       } else if (res.status >= 500) {
         el.tieoutText.textContent =
-          "Fallo interno del servidor · Solicitud abortada sin emitir pesos";
+          "Error interno del servidor · No se generó ningún portafolio";
         el.tieoutBadge.className = "tieout-badge is-error";
         el.tieoutBadgeIcon.textContent = "⚠";
-        el.tieoutBadgeText.textContent = "Error del servidor";
+        el.tieoutBadgeText.textContent = badgeLabel;
       } else if (res.status === 413 || code === "file_too_large") {
         el.tieoutText.textContent =
-          "Rechazo ASGI en streaming antes del parseo multipart · Cero pesos emitidos";
+          "El archivo supera el tamaño máximo permitido · No se procesó el CSV";
         el.tieoutBadge.className = "tieout-badge is-error";
         el.tieoutBadgeIcon.textContent = "⚠";
-        el.tieoutBadgeText.textContent = "HTTP 413 · Muy grande";
+        el.tieoutBadgeText.textContent = badgeLabel;
       } else if (res.status === 422) {
         const isInfeasible =
           code === "risk_level_infeasible" || code === "infeasible_max_weight";
-        el.tieoutText.textContent =
-          "Garantía financiera fail-closed · Cero pesos NaN, cero violaciones silenciosas de restricciones";
+        el.tieoutText.textContent = isInfeasible
+          ? "No existe un portafolio que cumpla estos límites · Ajusta el riesgo o el tope por activo"
+          : "Revisa el formato del archivo CSV y los parámetros ingresados";
         el.tieoutBadge.className = "tieout-badge is-error";
         el.tieoutBadgeIcon.textContent = "⚠";
-        el.tieoutBadgeText.textContent = isInfeasible
-          ? "HTTP 422 · Infactible"
-          : "HTTP 422 · Restricción";
+        el.tieoutBadgeText.textContent = badgeLabel;
       } else {
-        el.tieoutText.textContent =
-          "Solicitud rechazada · Cero pesos emitidos";
+        el.tieoutText.textContent = "Solicitud rechazada · No se generó ningún portafolio";
         el.tieoutBadge.className = "tieout-badge is-error";
         el.tieoutBadgeIcon.textContent = "⚠";
-        el.tieoutBadgeText.textContent = `HTTP ${res.status} · Error`;
+        el.tieoutBadgeText.textContent = badgeLabel;
       }
     }
   }
@@ -1286,7 +1300,8 @@
     if (mode === "risk") {
       const floor = state.knownMinRisk;
       return {
-        title: "Techo CVaR (95%)",
+        title: "Riesgo máximo anual",
+        subtitle: "Pérdida promedio en el 5% de peores días",
         stepHint: "Pasos de 1%",
         min: 0.01,
         max: 5.0,
@@ -1299,14 +1314,14 @@
         floor,
         currentText: () =>
           typeof floor === "number"
-            ? `${fmtPct(state.riskLevel, 1)} (mín ${fmtPct(floor, 1)})`
+            ? `${fmtPct(state.riskLevel, 1)} (mín. ${fmtPct(floor, 1)})`
             : fmtPct(state.riskLevel, 1),
         isDanger: () => typeof floor === "number" && state.riskLevel < floor,
         presets: [
           { label: "Defensivo 25%", value: 0.25 },
           { label: "Balanceado 35%", value: 0.35 },
-          { label: "Sin techo activo 100%", value: 1.0 },
-          { label: "Probar 422 (5%)", value: 0.05, danger: true },
+          { label: "Sin tope de riesgo 100%", value: 1.0 },
+          { label: "Probar error 422 (5%)", value: 0.05, danger: true },
         ],
         setValue: (v) => {
           state.riskLevel = roundTo(clamp(v, 0.01, 5.0), 4);
@@ -1317,7 +1332,8 @@
     const nAssets = state.parsedCsv?.tickers?.length || 12;
     const minTheoretical = 1 / nAssets;
     return {
-      title: "Tope por activo",
+      title: "Peso máximo por activo",
+      subtitle: "Tope por instrumento",
       stepHint: "Pasos de 1%",
       min: 0.01,
       max: 1.0,
@@ -1328,7 +1344,7 @@
       gaugeMaxText: "100%",
       value: state.maxWeight,
       floor: minTheoretical,
-      currentText: () => `${fmtPct(state.maxWeight, 1)} (mín 1/N: ${fmtPct(minTheoretical, 1)})`,
+      currentText: () => `${fmtPct(state.maxWeight, 1)} (mín. posible: ${fmtPct(minTheoretical, 1)})`,
       isDanger: () => state.maxWeight < minTheoretical - 1e-6,
       presets: [
         { label: "10%", value: 0.1 },
@@ -1350,6 +1366,7 @@
     const cfg = getPopoverConfig(mode);
 
     el.popoverTitle.textContent = cfg.title;
+    el.popoverSubtitle.textContent = cfg.subtitle;
     el.popoverStepHint.textContent = cfg.stepHint;
     if (document.activeElement !== el.stepValueInput) {
       el.stepValueInput.value = fmtPct(cfg.value, 1);
