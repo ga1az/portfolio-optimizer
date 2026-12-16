@@ -55,13 +55,15 @@ curl -X POST http://localhost:8000/optimize-portfolio \
 
 ## Método de Optimización y Por Qué
 
-El motor resuelve un problema lineal disperso (**SciPy HiGHS**) de **Type-1 Wasserstein DRO Mean-CVaR** ($\alpha = 0.95$, $\epsilon = 0.05 \times \text{median\_daily\_vol}$, anualizado por $\sqrt{252}$):
+El motor resuelve un problema lineal disperso (**SciPy HiGHS**) de **Type-1 Wasserstein DRO Mean-CVaR** ($\alpha = 0.95$, $\epsilon = 0.05 \cdot \tilde{\sigma}$ donde $\tilde{\sigma}$ es la volatilidad diaria mediana, anualizado por $\sqrt{252}$):
 
-$$\max_{w} \; \hat{\mu}^\top w - \epsilon \|w\|_\infty \quad \text{s.a.} \quad \widehat{\text{CVaR}}_{0.95}(w) + \frac{\epsilon}{1-0.95}\|w\|_\infty \le \frac{\text{risk\_level}}{\sqrt{252}}, \quad \sum_i w_i = 1, \quad 0 \le w_i \le \text{max\_weight}$$
+```math
+\max_{w} \; \hat{\mu}^\top w - \epsilon \|w\|_\infty \quad \text{s.a.} \quad \widehat{\text{CVaR}}_{0.95}(w) + \frac{\epsilon}{1 - 0.95}\|w\|_\infty \le \frac{\text{risk\_level}}{\sqrt{252}}, \quad \sum_i w_i = 1, \quad 0 \le w_i \le \text{max\_weight}
+```
 
 - **Colas pesadas reales en `data/sample_returns.csv` (`501×12`):** curtosis en exceso mediana de `8.49` (máx. `22.73` en `SPY`) y ratios CVaR(95%)/Vol de `2.063x` (`FLCH`) a `4.184x` (`BIL`). La varianza de Markowitz subestima sistemáticamente el riesgo de cola.
 - **Robustez ante error de estimación sin complejidad innecesaria:** el radio de Wasserstein penaliza la concentración ($\ell_\infty$) tanto en retorno esperado como en CVaR, resolviéndose de forma exacta y determinista en **`~6.4 ms` p50** (`12×501`) y **`~47 ms` p95** (`100×1000`) solo con `numpy` y `scipy`.
-- **Evidencia empírica (Student-$t_4$, 500 ensayos):** reduce las violaciones *out-of-sample* del techo CVaR95 desde `78.6%` (Markowitz) y `57.2%` (CVaR estándar) a **`48.8%`**, bajando el CVaR realizado en `-332 bps` vs CVaR estándar (`p < 0.0001`). Ver detalle completo en [`research/results/benchmark_report.md`](research/results/benchmark_report.md).
+- **Evidencia empírica (Student-t con $\nu = 4$, 500 ensayos):** reduce las violaciones *out-of-sample* del techo CVaR95 desde `78.6%` (Markowitz) y `57.2%` (CVaR estándar) a **`48.8%`**, bajando el CVaR realizado en `-332 bps` vs CVaR estándar (`p < 0.0001`). Ver detalle completo en [`research/results/benchmark_report.md`](research/results/benchmark_report.md).
 
 ## Decisiones, Trade-offs y Limitaciones Conocidas
 

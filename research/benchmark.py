@@ -1419,7 +1419,7 @@ def generate_markdown_report(
         f"`{dataset_stats['median_daily_vol']:.6f}` "
         f"(`{dataset_stats['median_daily_vol'] * SQRT_TRADING_DAYS:.2%}` anualizada), "
         "utilizada como unidad adimensional de escala en el radio heurístico "
-        "$\\epsilon = \\text{mult} \\times \\text{median\\_daily\\_vol}$."
+        "$`\\epsilon = \\text{mult} \\times \\text{median\\_daily\\_vol}`$."
     )
     cemb_ret = float(dataset_stats["per_asset"]["CEMB US Equity"]["ann_mean_return"])
     lines.append(
@@ -1560,7 +1560,7 @@ def generate_markdown_report(
     lines.append(
         "Para evitar sobreajustar hiperparámetros sobre los escenarios de prueba del "
         "Experimento C, el multiplicador heurístico en "
-        "$\\epsilon = \\text{mult} \\times \\text{median\\_daily\\_vol}$ se barrió sobre "
+        "$`\\epsilon = \\text{mult} \\times \\text{median\\_daily\\_vol}`$ se barrió sobre "
         f"`{list(EPSILON_GRID)}` **tanto** en el backtest *Walk-Forward* expansivo "
         f"(`cvar_budget={CVAR_MODERATE:.3f}`, mensual) como en un **conjunto Monte Carlo "
         f"independiente de calibración** (`seed={CALIBRATION_SEED}`, `{cal_n_scen}` ensayos x "
@@ -1787,7 +1787,7 @@ def generate_markdown_report(
             f"### 6.1 Régimen Normal ({n_scen_mc} Ensayos — Gaussiana Multivariada Estacionaria)"
         ),
         "fat_tail_t4": (
-            f"### 6.2 Régimen de Colas Pesadas ({n_scen_mc} Ensayos — Student-$t$ Multivariada "
+            f"### 6.2 Régimen de Colas Pesadas ({n_scen_mc} Ensayos — Student-t Multivariada "
             "Asimétrica, $\\nu=4$; Condicional a Factibilidad)"
         ),
         "crash_regime_shift": (
@@ -2089,7 +2089,7 @@ def generate_markdown_report(
         f"`{wf_w['markowitz_classic']['ann_one_way_turnover']:.2f}`).\n"
         f"   - *Costo de Infactibilidad Fail-Closed en Colas Pesadas ($t_4$) "
         f"(`{mc_ft['dro_cvar_wasserstein']['infeasibility_rate_pct']:.1f}%`):* Incorporar la "
-        "penalización de peor caso $+\\frac{\\epsilon}{1-\\alpha}\\|w\\|_\\infty$ hace que "
+        "penalización de peor caso $`+\\frac{\\epsilon}{1-\\alpha}\\|w\\|_\\infty`$ hace que "
         "`dro_cvar_wasserstein` rechace "
         f"**`{int(mc_ft['dro_cvar_wasserstein']['n_infeasible'])}/{n_scen_mc}` "
         f"(`{mc_ft['dro_cvar_wasserstein']['infeasibility_rate_pct']:.1f}%`)** ensayos de Colas "
@@ -2159,7 +2159,7 @@ def generate_markdown_report(
         f"HiGHS con p95 de `{dro_12:.2f} ms` en `12x501` y `{dro_100:.2f} ms` en `100x1000`) para "
         "el endpoint productivo `POST /optimize-portfolio` **específicamente para protección de "
         "riesgo de cola sujeta a presupuesto**, bajo tres salvedades explícitas de ingeniería: "
-        f"(i) $\\epsilon = {sel_eps:.2f} \\times \\text{{median\\_daily\\_vol}}$ es un "
+        f"(i) $`\\epsilon = {sel_eps:.2f} \\times \\text{{median\\_daily\\_vol}}`$ es un "
         "regularizador empírico invariante de escala y no una garantía formal en muestra finita "
         "de Esfahani & Kuhn (2018) (la cual exige colas ligeras con momentos exponenciales "
         "finitos); (ii) escalar el CVaR diario por $\\sqrt{252}$ es una convención i.i.d. de "
