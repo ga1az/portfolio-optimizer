@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Portfolio Optimizer · DRO-CVaR (95%)</title>
+    <meta
+      name="description"
+      content="Hoja interactiva de optimización de portafolios bajo Wasserstein DRO-CVaR (95%) con verificación fail-closed."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23005ad6'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="viewport">
+      <div class="sheet" id="sheet" aria-live="polite">
+        <!-- Drag-and-drop overlay -->
+        <div class="drop-overlay" id="dropOverlay" aria-hidden="true">
+          <div class="drop-overlay-inner">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="12" y1="18" x2="12" y2="12" />
+              <polyline points="9 15 12 12 15 15" />
+            </svg>
+            <span>Soltar archivo CSV de retornos diarios</span>
+          </div>
+        </div>
+
+        <!-- Top Breadcrumb & Utility Bar -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <span class="brand-dot" id="brandDot" aria-hidden="true"></span>
+            <nav class="breadcrumb" aria-label="Contexto del optimizador">
+              <span class="crumb-brand">Portfolio Optimizer</span>
+              <span class="crumb-sep" aria-hidden="true">›</span>
+              <span class="crumb-muted">DRO-CVaR (95%)</span>
+              <span class="crumb-sep" aria-hidden="true">›</span>
+              <button
+                type="button"
+                class="crumb-file"
+                id="crumbFileBtn"
+                title="Cambiar archivo CSV de retornos diarios"
+              >
+                sample_returns.csv
+              </button>
+            </nav>
+
+            <div class="preset-anchor">
+              <button
+                type="button"
+                class="preset-chip"
+                id="presetMenuBtn"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                title="Cambiar escenario predefinido"
+              >
+                <span id="presetChipLabel">Defensivo 25%</span>
+                <svg class="chevron-icon" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                  <path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="restore-chip"
+              id="restoreSampleBtn"
+              hidden
+              title="Volver al dataset oficial sample_returns.csv"
+            >
+              Restaurar oficial
+            </button>
+          </div>
+
+          <div class="topbar-right">
+            <span class="http-error-pill" id="httpErrorPill" hidden>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M8 2.2L14.2 13H1.8L8 2.2Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                <path d="M8 6.2V9.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                <circle cx="8" cy="11.2" r="0.7" fill="currentColor" />
+              </svg>
+              <span id="httpErrorPillText">HTTP 422 · risk_level_infeasible</span>
+            </span>
+
+            <button type="button" class="util-btn" id="copyCurlBtn">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.5" stroke="currentColor" stroke-width="1.3" />
+                <path d="M10.5 5.5V3.8C10.5 3.1 9.9 2.5 9.2 2.5H3.8C3.1 2.5 2.5 3.1 2.5 3.8V9.2C2.5 9.9 3.1 10.5 3.8 10.5H5.5" stroke="currentColor" stroke-width="1.3" />
+              </svg>
+              <span id="copyCurlLabel">Copy cURL</span>
+            </button>
+
+            <a class="util-btn util-link" href="/docs" target="_blank" rel="noopener noreferrer">
+              <span>Scalar /docs</span>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                <path d="M3.5 8.5L8.5 3.5M8.5 3.5H4.5M8.5 3.5V7.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </a>
+          </div>
+        </header>
+
+        <!-- Expressive Natural-Language Rule Sentence -->
+        <section class="rule-section" aria-label="Regla de optimización">
+          <p class="rule-sentence">
+            <span>Optimizar</span>
+            <button
+              type="button"
+              class="rule-pill rule-pill-file"
+              id="filePillBtn"
+              title="Subir CSV o arrastrar archivo sobre la hoja"
+            >
+              <svg class="pill-doc-icon" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="2.5" y="2" width="11" height="12" rx="2" stroke="currentColor" stroke-width="1.3" />
+                <path d="M5.2 5.8H10.8M5.2 8.4H10.8M5.2 11H8.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              </svg>
+              <span id="filePillLabel">sample_returns.csv</span>
+            </button>
+            <span>con techo CVaR(95%) ≤</span>
+            <button
+              type="button"
+              class="rule-pill rule-pill-value is-cobalt"
+              id="riskPillBtn"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+            >
+              <span id="riskPillValue">25.0%</span>
+              <span class="pill-glyph" id="riskPillGlyph" aria-hidden="true">↕</span>
+            </button>
+            <span class="rule-break">limitando cada activo a</span>
+            <button
+              type="button"
+              class="rule-pill rule-pill-value"
+              id="maxWeightPillBtn"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+            >
+              <span id="maxWeightPillValue">15.0%</span>
+              <span class="pill-glyph" id="maxWeightPillGlyph" aria-hidden="true">↕</span>
+            </button>
+            <span class="rule-clause-normal" id="ruleClauseNormal">
+              <span>bajo</span>
+              <span
+                class="rule-chip-mono"
+                title="Parámetros por defecto del servidor: Type-1 Wasserstein DRO-CVaR (α = 0.95, radio ε = 0.05 · σ̃ mediana diaria)"
+              >
+                <span>α=0.95 · ε=0.05·σ̃</span>
+                <span class="chip-default-tag">defecto</span>
+              </span>
+              <span>y exigir verificación</span>
+            </span>
+            <span class="rule-clause-error" id="ruleClauseError" hidden>
+              <span>en modo</span>
+            </span>
+            <span
+              class="rule-chip-emerald"
+              title="Nunca emite pesos NaN ni relaja restricciones en silencio; ante infactibilidad devuelve HTTP 422"
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" fill="currentColor" />
+                <path d="M5 8.1L7.1 10.2L11.2 6" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Fail-closed</span>
+            </span><span class="rule-period" id="rulePeriod">.</span>
+          </p>
+          <input
+            type="file"
+            id="csvFileInput"
+            accept=".csv,text/csv"
+            class="sr-only"
+            aria-label="Seleccionar archivo CSV de retornos diarios"
+          />
+        </section>
+
+        <!-- KPI Summary Strip & View Switcher (200 OK mode) -->
+        <section class="kpi-row" id="kpiRow" aria-label="Resumen de métricas y vistas">
+          <div class="kpi-summary" id="kpiSummary">
+            <span class="kpi-strong" id="kpiReturn">Retorno —</span>
+            <span class="kpi-dot" aria-hidden="true">·</span>
+            <span class="kpi-vol" id="kpiVol">Vol —</span>
+            <span class="kpi-dot" aria-hidden="true">·</span>
+            <span class="kpi-muted" id="kpiNeff">N_eff —</span>
+            <span class="kpi-dot" aria-hidden="true">·</span>
+            <span class="kpi-accent" id="kpiCapNote">Cargando portafolio…</span>
+          </div>
+
+          <div class="view-tabs" role="tablist" aria-label="Vista de resultados">
+            <button
+              type="button"
+              class="view-tab is-active"
+              role="tab"
+              aria-selected="true"
+              data-view="allocation"
+              id="tabAllocation"
+            >
+              Asignación
+            </button>
+            <button
+              type="button"
+              class="view-tab"
+              role="tab"
+              aria-selected="false"
+              data-view="curve"
+              id="tabCurve"
+            >
+              Curva $100 (in-sample)
+            </button>
+            <button
+              type="button"
+              class="view-tab"
+              role="tab"
+              aria-selected="false"
+              data-view="json"
+              id="tabJson"
+            >
+              JSON
+            </button>
+          </div>
+        </section>
+
+        <!-- Main Flexible Stage (Zero full-page scroll on desktop; internal scroll only) -->
+        <main class="stage" id="stage">
+          <!-- TAB 1: Tie-Out Allocation Ledger -->
+          <section class="ledger-card" id="panelAllocation" role="tabpanel" aria-labelledby="tabAllocation">
+            <div class="ledger-head">
+              <div class="ledger-counts">
+                <span class="count-active">
+                  Activos <strong id="activeCount">0</strong>
+                </span>
+                <span class="count-excluded">
+                  Excluidos <strong id="excludedCount">0</strong>
+                </span>
+              </div>
+              <div class="ledger-col-dist">Distribución</div>
+              <div class="ledger-col-num">Peso</div>
+              <div class="ledger-col-num">Tope</div>
+              <div class="ledger-col-status">Estado</div>
+            </div>
+
+            <div class="ledger-rows" id="ledgerRows" role="list">
+              <!-- Populated dynamically from POST /optimize-portfolio -->
+            </div>
+
+            <div class="ledger-excluded" id="ledgerExcluded" hidden>
+              <div class="excluded-left">
+                <span class="excluded-label" id="excludedLabel">Excluidos (0)</span>
+                <span class="excluded-tickers" id="excludedTickers"></span>
+              </div>
+              <div class="excluded-right">
+                <span class="excluded-weight">0.00%</span>
+                <span class="excluded-reason">Peso 0%</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB 2: Cumulative $100 Growth Curve (In-Sample) -->
+          <section class="curve-card" id="panelCurve" role="tabpanel" aria-labelledby="tabCurve" hidden>
+            <div class="curve-header">
+              <div class="curve-legend">
+                <div class="legend-item">
+                  <span class="legend-swatch is-cobalt"></span>
+                  <span class="legend-title">DRO-CVaR (95%) · in-sample</span>
+                  <span class="legend-stat" id="curveOptStat">—</span>
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch is-benchmark"></span>
+                  <span class="legend-title">1/N Igual ponderación</span>
+                  <span class="legend-stat is-muted" id="curveEqStat">—</span>
+                </div>
+              </div>
+              <div class="curve-range" id="curveRange">—</div>
+            </div>
+            <p class="curve-caption">
+              Simulación histórica <strong>in-sample</strong> aplicando pesos constantes sobre el CSV cargado; no constituye un backtest <em>out-of-sample</em>.
+            </p>
+            <div class="curve-canvas-wrap" id="curveCanvasWrap">
+              <svg class="curve-svg" id="curveSvg" viewBox="0 0 960 320" role="img" aria-label="Curva acumulada in-sample de $100: DRO-CVaR vs 1/N"></svg>
+              <div class="curve-tooltip" id="curveTooltip" hidden></div>
+            </div>
+          </section>
+
+          <!-- TAB 3: Raw JSON & cURL Inspector -->
+          <section class="json-card" id="panelJson" role="tabpanel" aria-labelledby="tabJson" hidden>
+            <div class="code-panel">
+              <div class="code-panel-head">
+                <span class="code-meta">
+                  <span class="code-tag">&lt;&gt;</span>
+                  POST /optimize-portfolio → HTTP 200 OK
+                </span>
+                <button type="button" class="mini-copy-btn" id="copyJsonBtn">Copiar JSON</button>
+              </div>
+              <pre class="code-body" id="jsonResponseBody">{}</pre>
+            </div>
+
+            <div class="code-panel code-panel-curl">
+              <div class="code-panel-head">
+                <span class="code-meta">
+                  <span class="code-tag">$</span>
+                  Comando cURL reproducible
+                </span>
+                <button type="button" class="mini-copy-btn" id="copyCurlPanelBtn">Copiar cURL</button>
+              </div>
+              <pre class="code-body" id="curlCommandBody"></pre>
+            </div>
+          </section>
+
+          <!-- HTTP 422 / 413 Fail-Closed Error Stage -->
+          <section class="error-stage" id="panelError" hidden aria-label="Rechazo fail-closed">
+            <div class="fail-closed-card">
+              <div class="fail-closed-head">
+                <div class="fail-closed-title">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 2.2L14.2 13H1.8L8 2.2Z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+                    <path d="M8 6.2V9.4" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+                    <circle cx="8" cy="11.2" r="0.75" fill="currentColor" />
+                  </svg>
+                  <span id="errorCardTitle">Techo de riesgo infactible · Solicitud rechazada (Fail-Closed)</span>
+                </div>
+                <span class="fail-closed-zero">0 pesos emitidos</span>
+              </div>
+
+              <div class="fail-closed-body">
+                <p class="fail-closed-desc" id="errorCardDesc"></p>
+
+                <!-- Threshold Comparison Bar (shown for risk_level_infeasible) -->
+                <div class="breach-box" id="breachBox" hidden>
+                  <div class="breach-top">
+                    <span class="breach-requested">
+                      <span class="status-dot is-rose"></span>
+                      <span id="breachRequestedLabel">Pedido: —</span>
+                    </span>
+                    <span class="breach-gap" id="breachGapLabel">Brecha infactible: —</span>
+                    <span class="breach-min">
+                      <span class="status-dot is-emerald"></span>
+                      <span id="breachMinLabel">Mínimo alcanzable: —</span>
+                    </span>
+                  </div>
+
+                  <div class="breach-track" id="breachTrack">
+                    <div class="breach-zone-rose" id="breachZoneRose"></div>
+                    <div class="breach-zone-emerald" id="breachZoneEmerald"></div>
+                    <div class="breach-marker is-rose" id="breachMarkerReq"></div>
+                    <div class="breach-marker is-emerald" id="breachMarkerMin"></div>
+                  </div>
+
+                  <div class="breach-ticks">
+                    <span>0%</span>
+                    <span class="tick-rose" id="breachTickReq">—</span>
+                    <span class="tick-emerald" id="breachTickMin">—</span>
+                    <span id="breachTickMax">50%</span>
+                  </div>
+                </div>
+
+                <div class="fail-closed-actions" id="errorActions"></div>
+              </div>
+            </div>
+
+            <div class="raw-error-card">
+              <div class="code-panel-head">
+                <span class="code-meta">
+                  <span class="code-tag">&lt;&gt;</span>
+                  <span id="rawErrorMeta">POST /optimize-portfolio → HTTP 422 Unprocessable Entity</span>
+                </span>
+                <span class="content-type-tag">Content-Type: application/json</span>
+              </div>
+              <pre class="code-body" id="rawErrorJson"></pre>
+            </div>
+          </section>
+        </main>
+
+        <!-- Bottom Tie-Out Verification Strip (Always Visible) -->
+        <footer class="tieout-bar" id="tieoutBar">
+          <div class="tieout-text" id="tieoutText">
+            Conectando con POST /optimize-portfolio…
+          </div>
+          <div class="tieout-badge is-loading" id="tieoutBadge">
+            <span class="badge-icon" id="tieoutBadgeIcon" aria-hidden="true"></span>
+            <span id="tieoutBadgeText">Optimizando…</span>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Floating Popover Backdrop (Mobile bottom sheet + outside-click capture) -->
+    <div class="popover-backdrop" id="popoverBackdrop" hidden></div>
+
+    <!-- Floating Tactile Stepper Popover (Risk Level & Max Weight) -->
+    <div
+      class="stepper-popover"
+      id="stepperPopover"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="popoverTitle"
+      hidden
+    >
+      <div class="popover-handle" aria-hidden="true"></div>
+      <div class="popover-head">
+        <span class="popover-title" id="popoverTitle">Techo CVaR (95%)</span>
+        <span class="popover-step-hint" id="popoverStepHint">Pasos de 1%</span>
+      </div>
+
+      <div class="stepper-control">
+        <button type="button" class="step-btn" id="stepMinusBtn" aria-label="Disminuir valor">−</button>
+        <div class="step-input-wrap">
+          <input
+            type="text"
+            inputmode="decimal"
+            class="step-input"
+            id="stepValueInput"
+            aria-label="Valor porcentual"
+          />
+        </div>
+        <button type="button" class="step-btn" id="stepPlusBtn" aria-label="Aumentar valor">+</button>
+      </div>
+
+      <div class="tactile-gauge" id="tactileGauge" role="group" aria-label="Selector táctil de porcentaje">
+        <!-- 20 tactile dots generated by app.js -->
+      </div>
+
+      <div class="gauge-scale">
+        <span id="gaugeMinLabel">0%</span>
+        <span class="gauge-current" id="gaugeCurrentLabel">25.0%</span>
+        <span id="gaugeMaxLabel">50%</span>
+      </div>
+
+      <div class="popover-presets" id="popoverPresets">
+        <!-- Quick preset buttons generated by app.js -->
+      </div>
+    </div>
+
+    <!-- Quick Preset Menu Popover (anchored under topbar preset pill) -->
+    <div class="preset-menu" id="presetMenu" role="menu" hidden>
+      <button type="button" class="preset-option" role="menuitem" data-preset="defensive">
+        <span class="preset-option-main">
+          <strong>Defensivo 25%</strong>
+          <small>CVaR ≤ 25% · Tope 15% · Soft-cap ℓ∞</small>
+        </span>
+        <span class="preset-tag is-cobalt">25%</span>
+      </button>
+      <button type="button" class="preset-option" role="menuitem" data-preset="balanced">
+        <span class="preset-option-main">
+          <strong>Balanceado 35%</strong>
+          <small>CVaR ≤ 35% · Tope 15% · Crecimiento</small>
+        </span>
+        <span class="preset-tag">35%</span>
+      </button>
+      <button type="button" class="preset-option" role="menuitem" data-preset="unconstrained">
+        <span class="preset-option-main">
+          <strong>Sin techo activo 100%</strong>
+          <small>CVaR ≤ 100% · Tope 15% · Máx retorno</small>
+        </span>
+        <span class="preset-tag">100%</span>
+      </button>
+      <div class="preset-divider" role="separator"></div>
+      <button type="button" class="preset-option is-danger" role="menuitem" data-preset="infeasible">
+        <span class="preset-option-main">
+          <strong>Probar 422 (5%)</strong>
+          <small>Verifica rechazo fail-closed en vivo</small>
+        </span>
+        <span class="preset-tag is-rose">422</span>
+      </button>
+    </div>
+
+    <script src="/app.js" defer></script>
+  </body>
+</html>
