@@ -1,8 +1,12 @@
 # Portfolio Optimization Service
 
-API HTTP en Python 3.12 para optimización cuantitativa de portafolios *long-only* sobre retornos diarios históricos (`POST /optimize-portfolio`). Incluye interfaz interactiva en `/`, documentación OpenAPI (Scalar) en `/docs` y propuesta de arquitectura productiva en [`docs/architecture.md`](docs/architecture.md).
+API HTTP en Python 3.12 para optimización cuantitativa de portafolios *long-only* sobre retornos diarios históricos (`POST /optimize-portfolio`), junto a su propuesta de arquitectura productiva ([`docs/architecture.md`](docs/architecture.md)).
 
-![Tie-Out Rule Sheet UI — Portfolio Optimizer](docs/assets/tie-out-workbench.png)
+- **Servicio desplegado (UI + API):** https://portfolio-optimizer-production-24fbccab.up.railway.app
+- **Documentación OpenAPI (Scalar):** https://portfolio-optimizer-production-24fbccab.up.railway.app/docs
+- **Healthcheck:** https://portfolio-optimizer-production-24fbccab.up.railway.app/health
+
+![Interfaz interactiva — Portfolio Optimizer](docs/assets/tie-out-workbench.png)
 
 ## Quickstart
 
@@ -23,7 +27,7 @@ docker build -t portfolio-optimizer . && docker run --rm -p 8080:8080 portfolio-
 Recibe `multipart/form-data` con `file` (CSV de retornos diarios en decimal, fechas/datetimes ISO 8601), `risk_level` (techo anualizado de riesgo `> 0`) y `max_weight` (tope por activo en `(0, 1]`):
 
 ```bash
-curl -X POST http://localhost:8000/optimize-portfolio \
+curl -X POST https://portfolio-optimizer-production-24fbccab.up.railway.app/optimize-portfolio \
   -F "file=@data/sample_returns.csv" \
   -F "risk_level=0.25" \
   -F "max_weight=0.15"
@@ -48,7 +52,9 @@ curl -X POST http://localhost:8000/optimize-portfolio \
 }
 ```
 
-- **Contrato *fail-closed*:** todos los errores usan `{"error": {"code": "...", "details": {...}}}` sin relajar restricciones ni emitir pesos parciales:
+*(Nota: con `risk_level=1.0` y `max_weight=0.15` sobre `sample_returns.csv`, el techo de riesgo no resulta activo —`CVaR95 = 0.482 < 1.0`— y el LP asigna `0.15` a los 6 ETFs de mayor media muestral y `0.10` a `SPY`. Con `risk_level=0.25` arriba, la restricción sí activa rotación defensiva).*
+
+- **Manejo estricto de errores:** todos los errores HTTP usan `{"error": {"code": "...", "details": {...}}}` sin relajar restricciones ni emitir pesos parciales:
   - `413` (`file_too_large`): corte en streaming ASGI antes del parseo multipart (`> 10 MiB`).
   - `422`: parámetros inválidos (`NaN`/`Inf`, sintaxis), CSV malformado o fuera de `-1.0 <= r <= 4.0`, o presupuesto infactible (`risk_level_infeasible` incluye `min_achievable_risk`, p. ej. `0.230952` con `risk_level=0.05`).
   - `503` (`Retry-After`): saturación de concurrencia (`server_busy`) o *deadline* del solver (`solver_time_limit_exceeded`).

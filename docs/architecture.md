@@ -22,7 +22,7 @@ Cuando crecen los usuarios, los universos de activos o las corridas batch/simula
   - **Frontend Admin (Inversiones) → Acceso Interno:** entra por una puerta separada con login corporativo + doble factor (2FA), sin exponer rutas `/admin` en el mismo gateway público de clientes.
 - **Red privada / VPC (sin acceso directo desde internet):**
   - **Backend / APIs internas:** atienden lo síncrono y **validan los permisos por fondo o mandato dentro de cada servicio** (aunque el tráfico venga del gateway o de la red privada, ningún servicio confía a ciegas en la red).
-  - **Cola de mensajes + Workers / Consumidores:** se agregan recién con alto volumen o cálculos pesados (rebalanceos multi-fondo, universos grandes, simulaciones) para no bloquear la API. La API solo publica en la cola y los *workers* solo consumen.
+  - **Cola de mensajes + Workers / Consumidores:** se agregan recién con alto volumen o cálculos pesados (rebalanceos multi-fondo, universos grandes, simulaciones) para no bloquear la API: el endpoint asíncrono responde `202 Accepted` con un `job_id` y el cliente consulta el estado y resultado al terminar el *worker*. La API solo publica en la cola y los *workers* solo consumen.
   - **PostgreSQL privado (sin internet):** series *total return* ajustadas por dividendos/cupones (en `data/sample_returns.csv`, `BIL` rinde `-0.01%` anual porque solo trae retornos de precio) e historial de auditoría de **solo escritura** (`snapshot_id`, versión del modelo, parámetros, pesos o `min_achievable_risk`).
 
 ---
