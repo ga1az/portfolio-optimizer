@@ -38,5 +38,17 @@ def map_domain_error(error: DomainError) -> tuple[int, dict[str, object], dict[s
             return 500, _error_payload("internal_error", {}), {}
 
 
+_HTTP_STATUS_CODES: dict[int, str] = {
+    400: "bad_request",
+    404: "not_found",
+    405: "method_not_allowed",
+}
+
+
 def map_request_validation_error(errors: Sequence[object]) -> tuple[int, dict[str, object]]:
     return 422, _error_payload("request_validation_error", {"errors": list(errors)})
+
+
+def map_http_exception(status_code: int, detail: object) -> tuple[int, dict[str, object]]:
+    code = _HTTP_STATUS_CODES.get(status_code, "http_error")
+    return status_code, _error_payload(code, {"detail": detail})

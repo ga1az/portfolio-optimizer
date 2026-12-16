@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from portfolio_optimizer.application.optimize_portfolio import OptimizePortfolio
 from portfolio_optimizer.infrastructure.csv_returns_parser import CsvReturnsParser
@@ -13,7 +14,10 @@ from portfolio_optimizer.infrastructure.optimizers.wasserstein_dro_cvar import (
 )
 from portfolio_optimizer.infrastructure.settings import AppSettings
 from portfolio_optimizer.presentation.docs import create_docs_router
-from portfolio_optimizer.presentation.error_mapper import map_request_validation_error
+from portfolio_optimizer.presentation.error_mapper import (
+    map_http_exception,
+    map_request_validation_error,
+)
 from portfolio_optimizer.presentation.health import create_health_router
 from portfolio_optimizer.presentation.middleware import (
     MULTIPART_OVERHEAD_BYTES,
@@ -80,6 +84,15 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         )
     )
     app.frontend("/", directory=_STATIC_DIR, fallback=None)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_exception_handler(
+        request: Request,
+        exc: StarletteHTTPException,
+    ) -> JSONResponse:
+        status_code, payload = map_http_exception(exc.status_code, exc.detail)
+        merged_headers = {**(exc.headers or {}), **SECURITY_HEADERS_MAP}
+        return JSONResponse(status_code=status_code, content=payload, headers=merged_headers)
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_exception_handler(

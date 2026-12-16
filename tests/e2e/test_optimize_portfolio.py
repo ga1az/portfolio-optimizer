@@ -186,6 +186,37 @@ def test_optimize_portfolio_unifies_request_validation_errors(client: TestClient
     assert isinstance(bad_type_body["error"]["details"]["errors"], list)
 
 
+def test_optimize_portfolio_unifies_malformed_multipart_and_method_not_allowed(
+    client: TestClient,
+) -> None:
+    bad_multipart_resp = client.post(
+        "/optimize-portfolio",
+        content=b"--wrong-boundary\r\n",
+        headers={"content-type": "multipart/form-data; boundary=expected-boundary"},
+    )
+    assert bad_multipart_resp.status_code == 400
+    assert bad_multipart_resp.headers["x-content-type-options"] == "nosniff"
+    assert bad_multipart_resp.headers["x-frame-options"] == "DENY"
+    assert bad_multipart_resp.headers["referrer-policy"] == "no-referrer"
+    assert bad_multipart_resp.json() == {
+        "error": {
+            "code": "bad_request",
+            "details": {"detail": "Invalid multipart data."},
+        }
+    }
+
+    get_resp = client.get("/optimize-portfolio")
+    assert get_resp.status_code == 405
+    assert get_resp.headers["allow"] == "POST"
+    assert get_resp.headers["x-content-type-options"] == "nosniff"
+    assert get_resp.json() == {
+        "error": {
+            "code": "method_not_allowed",
+            "details": {"detail": "Method Not Allowed"},
+        }
+    }
+
+
 @pytest.mark.parametrize(
     "malformed_payload",
     [

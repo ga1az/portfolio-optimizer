@@ -4,6 +4,7 @@ import inspect
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message, Receive, Scope, Send
 
 from portfolio_optimizer.infrastructure.settings import AppSettings
@@ -76,6 +77,54 @@ def test_unhandled_exception_returns_sanitized_500_with_security_headers() -> No
         }
     }
     assert "secret database connection string" not in response.text
+
+
+def test_http_exceptions_use_unified_error_envelope_and_preserve_headers(
+    client: TestClient,
+) -> None:
+    not_found_resp = client.get("/nonexistent-endpoint")
+    assert not_found_resp.status_code == 404
+    _assert_security_headers(not_found_resp.headers)
+    assert not_found_resp.json() == {
+        "error": {
+            "code": "not_found",
+            "details": {"detail": "Not Found"},
+        }
+    }
+
+    method_not_allowed_resp = client.post("/health")
+    assert method_not_allowed_resp.status_code == 405
+    _assert_security_headers(method_not_allowed_resp.headers)
+    assert "GET" in method_not_allowed_resp.headers["allow"]
+    assert method_not_allowed_resp.json() == {
+        "error": {
+            "code": "method_not_allowed",
+            "details": {"detail": "Method Not Allowed"},
+        }
+    }
+
+    custom_app = create_app(AppSettings(environment="test"))
+
+    @custom_app.get("/teapot", include_in_schema=False)
+    def teapot() -> dict[str, str]:
+        raise StarletteHTTPException(
+            status_code=418,
+            detail="I'm a teapot",
+            headers={"X-Teapot": "short-and-stout"},
+        )
+
+    with TestClient(custom_app) as custom_client:
+        teapot_resp = custom_client.get("/teapot")
+
+    assert teapot_resp.status_code == 418
+    _assert_security_headers(teapot_resp.headers)
+    assert teapot_resp.headers["x-teapot"] == "short-and-stout"
+    assert teapot_resp.json() == {
+        "error": {
+            "code": "http_error",
+            "details": {"detail": "I'm a teapot"},
+        }
+    }
 
 
 @pytest.mark.parametrize("invalid_limit", [0, -10, True])
