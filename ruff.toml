@@ -1,0 +1,17 @@
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "SIM", "RUF", "TID251", "TID252"]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[lint.isort]
+known-first-party = ["portfolio_optimizer", "tests"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

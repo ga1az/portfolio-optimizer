@@ -1,0 +1,30 @@
+# Version control & editor/OS metadata
+.git
+.gitignore
+.DS_Store
+.env*
+
+# Virtual environments & Python caches
+.venv
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+
+# Non-runtime repository directories
+tests
+docs
+research
+data
+.github
+scripts
+.agents
+.devcontainer
+
+# Documentation & container build metadata
+*.md
+Dockerfile
+.dockerignore
